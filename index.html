@@ -18,19 +18,30 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 #status{font-size:15px;line-height:1.45;color:var(--muted);min-height:44px;margin:18px 2px 0}.note{font-size:14px;line-height:1.45;color:var(--muted);margin:8px 2px}
 @media(max-width:340px){body{padding:18px 12px}.section{padding:16px;gap:12px}.icon{flex-basis:68px;width:68px;height:68px;border-radius:15px}.title{font-size:18px}}
 @media(prefers-color-scheme:dark){:root{background:#111b2d;color:#f0f5ff;--surface:#1e2c42;--muted:#b6c3d8}.section:focus-visible{outline-color:#fff}}
+[hidden]{display:none!important}
+.answer-head{margin:0 2px 18px}.answer-head h1{font-size:clamp(22px,6vw,28px);line-height:1.2;letter-spacing:-.5px;margin:0}
+.answer-card{background:var(--surface);border-radius:20px;padding:20px 20px 22px;box-shadow:0 5px 14px #10244315;font-size:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin:0}
+.back{width:100%;margin-top:18px;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:#1d4ed8;cursor:pointer;box-shadow:0 5px 12px #10244330}
+.back:active{transform:scale(.985)}.back:focus-visible{outline:3px solid #142139;outline-offset:4px}
+@media(prefers-color-scheme:dark){.back{background:#3b6fd6}}
 </style>
 </head>
 <body><main>
-<header><p class="eyebrow">Что интересного</p><h1>Что посмотрим сегодня?</h1><p>Выберите раздел. Ответ со ссылками придёт в чат с ботом.</p></header>
+<section id="menuView" aria-label="Выбор раздела">
+<header><p class="eyebrow">Что интересного</p><h1>Что посмотрим сегодня?</h1><p>Выберите раздел. Ответ появится на следующем экране.</p></header>
 <div class="sections" aria-label="Разделы">
 <button class="section weather" data-section="weather"><span class="icon" aria-hidden="true"><img src="assets/weather.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/weather.mp4" poster="assets/weather.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Погода сегодня</span><span class="detail">Балабаново · прогноз на день</span></span></button>
 <button class="section politics" data-section="politics"><span class="icon" aria-hidden="true"><img src="assets/politics.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/politics.mp4" poster="assets/politics.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Главные новости политики</span><span class="detail">Россия и международные события</span></span></button>
 <button class="section ai" data-section="ai"><span class="icon" aria-hidden="true"><img src="assets/ai.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/ai.mp4" poster="assets/ai.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Новости искусственного интеллекта</span><span class="detail">Модели, сервисы и автоматизация</span></span></button>
 <button class="section other" data-section="other"><span class="icon" aria-hidden="true"><img src="assets/other.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/other.mp4" poster="assets/other.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Интересное</span><span class="detail">Наука, космос и технологии</span></span></button>
 </div>
-<p id="status" role="status" aria-live="polite">Нажмите на нужный раздел.</p>
-<div id="answer" hidden style="margin-top:16px;padding:14px;border-radius:14px;background:var(--tg-theme-secondary-bg-color,#f1f3f6);white-space:pre-wrap;font-size:15px;line-height:1.5"></div>
-<p class="note">Первый запрос нового пользователя потребует разрешения владельца бота.</p>
+</section>
+<section id="answerView" aria-label="Ответ" hidden>
+<header class="answer-head"><p class="eyebrow" id="answerEyebrow">Что интересного</p><h1 id="answerTitle"></h1></header>
+<p id="status" role="status" aria-live="polite"></p>
+<article id="answer" class="answer-card" hidden></article>
+<button id="backBtn" class="back" type="button">Вернуться к выбору раздела</button>
+</section>
 </main>
 <script>
 // Posters remain visible if autoplay is blocked or reduced motion is enabled.
@@ -60,17 +71,22 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 <script>
 const app=window.Telegram&&window.Telegram.WebApp;
 const buttons=Array.from(document.querySelectorAll('[data-section]'));
-const status=document.getElementById('status');
+const menuView=document.getElementById('menuView');
+const answerView=document.getElementById('answerView');
+const answerTitle=document.getElementById('answerTitle');
 const answerBox=document.getElementById('answer');
+const status=document.getElementById('status');
+const backBtn=document.getElementById('backBtn');
 const SB_URL='https://afjsqbqgvncspuvbvxfp.supabase.co';
 const SB_PUBLISHABLE_KEY='sb_publishable_8x0LiMIGoKV2IntpnRYq7w_i0M2l04k';
 const PENDING_KEY='tcnbPendingAnswer';
 const MAX_AGE_MS=30*60*1000;
 const POLL_MS=3000;
+const TITLES={weather:'Погода сегодня — Балабаново',politics:'Главные новости политики',ai:'Новости искусственного интеллекта',other:'Интересное'};
 if(app){app.ready();app.expand();}
 
-function setStatus(text){if(status)status.textContent=text;}
-function showAnswer(text){if(answerBox){answerBox.hidden=false;answerBox.textContent=text;}}
+function setStatus(text){status.textContent=text;}
+function showAnswer(text){answerBox.hidden=false;answerBox.textContent=text;setStatus('');}
 
 // Номер запроса создаёт страница: по нему бот найдёт запрос и запишет ответ
 function newRequestId(){
@@ -82,7 +98,6 @@ function newRequestId(){
 
 function sbHeaders(extra){return Object.assign({'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json'},extra||{});}
 
-// Запрос записывается прямо из окна мини-приложения; бот проверяет подпись Telegram и отвечает в таблицу
 async function createRequest(id,section,initData){
   const res=await fetch(SB_URL+'/rest/v1/answers',{method:'POST',headers:sbHeaders({'Prefer':'return=minimal'}),
     body:JSON.stringify({id,section,status:'pending',init_data:initData})});
@@ -97,33 +112,53 @@ async function fetchAnswer(id){
 }
 
 let pollTimer=null;
+function stopPolling(){clearInterval(pollTimer);pollTimer=null;}
 function watchAnswer(id){
-  clearInterval(pollTimer);
+  stopPolling();
   let tries=0;
   pollTimer=setInterval(async()=>{
     tries++;
     try{
       const row=await fetchAnswer(id);
-      if(row&&row.status==='done'){clearInterval(pollTimer);showAnswer(row.body||'Ответ пустой.');setStatus('');localStorage.removeItem(PENDING_KEY);}
-      else if(row&&row.status==='error'){clearInterval(pollTimer);showAnswer(row.body||'Ошибка при подготовке ответа.');setStatus('');localStorage.removeItem(PENDING_KEY);}
-      else if(tries>=200){clearInterval(pollTimer);setStatus('Ответ не пришёл. Попробуйте ещё раз.');}
+      if(row&&row.status==='done'){stopPolling();showAnswer(row.body||'Ответ пустой.');localStorage.removeItem(PENDING_KEY);}
+      else if(row&&row.status==='error'){stopPolling();showAnswer(row.body||'Ошибка при подготовке ответа.');localStorage.removeItem(PENDING_KEY);}
+      else if(tries>=200){stopPolling();setStatus('Ответ не пришёл. Вернитесь к выбору и попробуйте ещё раз.');}
       else setStatus('Готовлю ответ…');
-    }catch(e){setStatus('Нет связи. Проверьте интернет, ответ появится, когда связь вернётся.');}
+    }catch(e){setStatus('Нет связи. Ответ появится, когда связь вернётся.');}
   },POLL_MS);
 }
 
-// Если окно закрыли во время подготовки, при следующем открытии продолжаем ожидание
+function showMenu(){
+  stopPolling();
+  localStorage.removeItem(PENDING_KEY);
+  answerView.hidden=true;menuView.hidden=false;
+  answerBox.hidden=true;answerBox.textContent='';setStatus('');
+  window.scrollTo(0,0);
+}
+
+function showAnswerView(section){
+  menuView.hidden=true;answerView.hidden=false;
+  answerTitle.textContent=TITLES[section]||'Ответ';
+  answerBox.hidden=true;answerBox.textContent='';
+  window.scrollTo(0,0);
+}
+
+backBtn.addEventListener('click',showMenu);
+
+// Если окно закрыли во время подготовки, при следующем открытии показываем экран ответа и продолжаем ожидание
 try{
   const saved=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
-  if(saved&&Date.now()-saved.at<MAX_AGE_MS){setStatus('Готовлю ответ…');watchAnswer(saved.id);}
+  if(saved&&Date.now()-saved.at<MAX_AGE_MS&&TITLES[saved.section]){
+    showAnswerView(saved.section);setStatus('Готовлю ответ…');watchAnswer(saved.id);
+  }
 }catch(e){}
 
 for(const button of buttons){button.addEventListener('click',async()=>{
   const section=button.dataset.section;
   const initData=app&&app.initData;
-  if(!initData){setStatus('Откройте мини-приложение из чата с ботом, чтобы отправить запрос.');return;}
+  if(!initData){alert('Откройте мини-приложение из чата с ботом, чтобы отправить запрос.');return;}
   const id=newRequestId();
-  buttons.forEach(item=>item.disabled=true);
+  showAnswerView(section);
   setStatus('Отправляю запрос…');
   try{
     await createRequest(id,section,initData);
@@ -131,9 +166,7 @@ for(const button of buttons){button.addEventListener('click',async()=>{
     setStatus('Готовлю ответ…');
     watchAnswer(id);
   }catch(e){
-    setStatus('Не удалось отправить запрос. Проверьте интернет и попробуйте ещё раз.');
-  }finally{
-    buttons.forEach(item=>item.disabled=false);
+    setStatus('Не удалось отправить запрос. Проверьте интернет и вернитесь к выбору, чтобы повторить.');
   }
 });}
 </script>
