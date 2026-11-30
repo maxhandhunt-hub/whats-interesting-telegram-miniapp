@@ -62,17 +62,17 @@ const app=window.Telegram&&window.Telegram.WebApp;
 const buttons=Array.from(document.querySelectorAll('[data-section]'));
 const status=document.getElementById('status');
 const answerBox=document.getElementById('answer');
-const BOT='LMYHotNewsBot';
 const SB_URL='https://afjsqbqgvncspuvbvxfp.supabase.co';
 const SB_PUBLISHABLE_KEY='sb_publishable_8x0LiMIGoKV2IntpnRYq7w_i0M2l04k';
 const PENDING_KEY='tcnbPendingAnswer';
 const MAX_AGE_MS=30*60*1000;
+const POLL_MS=3000;
 if(app){app.ready();app.expand();}
 
 function setStatus(text){if(status)status.textContent=text;}
 function showAnswer(text){if(answerBox){answerBox.hidden=false;answerBox.textContent=text;}}
 
-// Номер запроса создаёт сама страница: по нему бот запишет ответ, а страница его прочитает
+// Номер запроса создаёт страница: по нему бот найдёт запрос и запишет ответ
 function newRequestId(){
   if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
   const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;
@@ -80,8 +80,17 @@ function newRequestId(){
   return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
 
+function sbHeaders(extra){return Object.assign({'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json'},extra||{});}
+
+// Запрос записывается прямо из окна мини-приложения; бот проверяет подпись Telegram и отвечает в таблицу
+async function createRequest(id,section,initData){
+  const res=await fetch(SB_URL+'/rest/v1/answers',{method:'POST',headers:sbHeaders({'Prefer':'return=minimal'}),
+    body:JSON.stringify({id,section,status:'pending',init_data:initData})});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+}
+
 async function fetchAnswer(id){
-  const res=await fetch(SB_URL+'/rest/v1/rpc/get_answer',{method:'POST',headers:{'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:id})});
+  const res=await fetch(SB_URL+'/rest/v1/rpc/get_answer',{method:'POST',headers:sbHeaders(),body:JSON.stringify({p_id:id})});
   if(!res.ok)throw new Error('HTTP '+res.status);
   const rows=await res.json();
   return rows[0]||null;
@@ -95,27 +104,37 @@ function watchAnswer(id){
     tries++;
     try{
       const row=await fetchAnswer(id);
-      if(row&&row.status==='done'){clearInterval(pollTimer);showAnswer(row.body||'Ответ пустой.');setStatus('Готово.');localStorage.removeItem(PENDING_KEY);}
+      if(row&&row.status==='done'){clearInterval(pollTimer);showAnswer(row.body||'Ответ пустой.');setStatus('');localStorage.removeItem(PENDING_KEY);}
       else if(row&&row.status==='error'){clearInterval(pollTimer);showAnswer(row.body||'Ошибка при подготовке ответа.');setStatus('');localStorage.removeItem(PENDING_KEY);}
-      else if(tries>=120){clearInterval(pollTimer);setStatus('Ответ ещё не готов. Откройте мини-приложение позже.');}
+      else if(tries>=200){clearInterval(pollTimer);setStatus('Ответ не пришёл. Попробуйте ещё раз.');}
       else setStatus('Готовлю ответ…');
-    }catch(e){setStatus('Не удалось получить ответ. Проверьте интернет.');}
-  },5000);
+    }catch(e){setStatus('Нет связи. Проверьте интернет, ответ появится, когда связь вернётся.');}
+  },POLL_MS);
 }
 
-// При открытии мини-приложения показываем последний запрос, если он ещё не завершён
+// Если окно закрыли во время подготовки, при следующем открытии продолжаем ожидание
 try{
   const saved=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
   if(saved&&Date.now()-saved.at<MAX_AGE_MS){setStatus('Готовлю ответ…');watchAnswer(saved.id);}
 }catch(e){}
 
-for(const button of buttons){button.addEventListener('click',()=>{
+for(const button of buttons){button.addEventListener('click',async()=>{
   const section=button.dataset.section;
+  const initData=app&&app.initData;
+  if(!initData){setStatus('Откройте мини-приложение из чата с ботом, чтобы отправить запрос.');return;}
   const id=newRequestId();
-  try{localStorage.setItem(PENDING_KEY,JSON.stringify({id,section,at:Date.now()}));}catch(e){}
-  setStatus('Открываю чат с ботом…');
-  const link='https://t.me/'+BOT+'?start='+section+'_'+id;
-  if(app&&typeof app.openTelegramLink==='function'){app.openTelegramLink(link);}else{window.location.href=link;}
+  buttons.forEach(item=>item.disabled=true);
+  setStatus('Отправляю запрос…');
+  try{
+    await createRequest(id,section,initData);
+    localStorage.setItem(PENDING_KEY,JSON.stringify({id,section,at:Date.now()}));
+    setStatus('Готовлю ответ…');
+    watchAnswer(id);
+  }catch(e){
+    setStatus('Не удалось отправить запрос. Проверьте интернет и попробуйте ещё раз.');
+  }finally{
+    buttons.forEach(item=>item.disabled=false);
+  }
 });}
 </script>
 </body></html>
