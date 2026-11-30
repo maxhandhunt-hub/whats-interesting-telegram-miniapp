@@ -2,38 +2,66 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark"><meta name="description" content="Четыре раздела персонального Telegram-бота: погода, политика, искусственный интеллект и открытия.">
+<meta name="color-scheme" content="light"><meta name="description" content="Четыре раздела персонального Telegram-бота: погода, политика, искусственный интеллект и открытия.">
 <title>Что интересного — выбрать раздел</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#142139;background:#f3f5fa;color-scheme:light;--surface:#fff;--muted:#617088}
-*{box-sizing:border-box}body{margin:0;min-height:100svh;padding:24px 18px max(24px,env(safe-area-inset-bottom));background:inherit}main{max-width:580px;margin:auto}
-header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8px}h1{font-size:clamp(26px,6.8vw,34px);line-height:1.15;letter-spacing:-.7px;margin:0 0 10px}header p{font-size:16px;line-height:1.5;color:var(--muted);margin:0}
-.sections{display:grid;gap:12px}.section{display:flex;align-items:center;gap:16px;width:100%;min-height:128px;border:0;border-radius:20px;padding:20px;text-align:left;font:inherit;color:#fff;cursor:pointer;box-shadow:0 5px 12px #10244315;touch-action:manipulation}
-.section:focus-visible{outline:3px solid #142139;outline-offset:4px}.section:active{transform:scale(.985)}.section:disabled{cursor:wait;filter:saturate(.65)}
-.weather{background:#1d4ed8}.politics{background:#b45309}.ai{background:#7e22ce}.other{background:#0f766e}
-.icon{position:relative;flex:0 0 84px;width:84px;height:84px;display:block;overflow:hidden;background:#fff;border-radius:19px;box-shadow:0 3px 9px #08162c20;isolation:isolate}.copy{min-width:0;display:flex;flex-direction:column;gap:6px}.title{font-weight:700;font-size:20px;line-height:1.2}.detail{font-size:14px;line-height:1.4;color:#fff}
-.icon img,.icon video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.icon video{position:absolute;inset:0;opacity:0}.icon video.is-playing{opacity:1}
-@media(prefers-reduced-motion:reduce){.icon video{display:none}.section:active{transform:none}}
-#status{font-size:15px;line-height:1.45;color:var(--muted);min-height:44px;margin:18px 2px 0}.note{font-size:14px;line-height:1.45;color:var(--muted);margin:8px 2px}
-@media(max-width:340px){body{padding:18px 12px}.section{padding:16px;gap:12px}.icon{flex-basis:68px;width:68px;height:68px;border-radius:15px}.title{font-size:18px}}
-@media(prefers-color-scheme:dark){:root{background:#111b2d;color:#f0f5ff;--surface:#1e2c42;--muted:#b6c3d8}.section:focus-visible{outline-color:#fff}}
-[hidden]{display:none!important}
-.answer-head{margin:0 2px 18px}.answer-head h1{font-size:clamp(22px,6vw,28px);line-height:1.2;letter-spacing:-.5px;margin:0}
-.answer-card{background:var(--surface);border-radius:20px;padding:20px 20px 22px;box-shadow:0 5px 14px #10244315;font-size:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin:0}
-.back{width:100%;margin-top:18px;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:#1d4ed8;cursor:pointer;box-shadow:0 5px 12px #10244330}
-.back:active{transform:scale(.985)}.back:focus-visible{outline:3px solid #142139;outline-offset:4px}
-@media(prefers-color-scheme:dark){.back{background:#3b6fd6}}
+/* Светлая палитра: собственные цвета, не зависят от темы Telegram */
+:root{
+  --bg:#f4f6fb;--surface:#ffffff;--line:#e4eaf4;--text:#18223a;--muted:#55627c;
+  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;padding:26px 16px max(28px,env(safe-area-inset-bottom));
+  background:radial-gradient(900px 420px at -10% -12%,#d9e6ff 0,transparent 60%),radial-gradient(800px 380px at 115% 8%,#ffe8c4 0,transparent 55%),var(--bg)}
+main{max-width:560px;margin:auto}
+header{margin:0 4px 24px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#2563eb;margin:0 0 12px;
+  background:#ffffffb3;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:#2563eb;box-shadow:0 0 0 4px #2563eb26}
+h1{font-family:"Unbounded",system-ui,sans-serif;font-size:clamp(26px,7vw,34px);line-height:1.12;letter-spacing:-.8px;margin:0 0 10px;font-weight:800}
+header p:not(.eyebrow){font-size:16px;line-height:1.55;color:var(--muted);margin:0}
+
+.sections{display:grid;gap:14px}
+.section{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:118px;border:1px solid var(--line);border-radius:26px;padding:14px 46px 14px 14px;
+  background:var(--surface);text-align:left;font:inherit;color:var(--text);cursor:pointer;overflow:hidden;
+  box-shadow:0 1px 2px #18223a0a,0 10px 24px -12px #18223a26;touch-action:manipulation;
+  animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.section:nth-child(1){animation-delay:.05s}.section:nth-child(2){animation-delay:.14s}.section:nth-child(3){animation-delay:.23s}.section:nth-child(4){animation-delay:.32s}
+/* цвет раздела: мягкое свечение в углу и полоска слева */
+.section::before{content:"";position:absolute;inset:auto -30px -40px auto;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--c) 0%,transparent 70%);opacity:.22;pointer-events:none}
+.section::after{content:"";position:absolute;right:18px;top:50%;width:10px;height:10px;border-right:2.5px solid var(--c);border-top:2.5px solid var(--c);transform:translateY(-50%) rotate(45deg);transition:transform .25s ease}
+.section:hover::after{transform:translateY(-50%) translateX(4px) rotate(45deg)}
+.section:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.section:active{transform:scale(.985)}
+.section:disabled{cursor:wait;opacity:.6}
+.weather{--c:#2563eb}.politics{--c:#d97706}.ai{--c:#7c3aed}.other{--c:#0f766e}.strikes{--c:#b91c1c}
+.icon{position:relative;flex:0 0 92px;width:92px;height:92px;display:block;overflow:hidden;background:linear-gradient(160deg,#ffffff,#eef3fb);border-radius:22px;box-shadow:inset 0 0 0 1px #e4eaf4,0 8px 18px -10px var(--c);isolation:isolate}
+.copy{min-width:0;display:flex;flex-direction:column;gap:6px;position:relative}
+.title{font-family:"Unbounded",system-ui,sans-serif;font-weight:700;font-size:17px;line-height:1.25;letter-spacing:-.2px}
+.detail{font-size:14px;line-height:1.45;color:var(--muted)}
+.icon img,.icon video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.icon video{position:absolute;inset:0;opacity:0;transition:opacity .4s ease}.icon video.is-playing{opacity:1}
+
+#status{font-size:15px;line-height:1.45;color:var(--muted);min-height:44px;margin:20px 4px 0}
+.note{font-size:13px;line-height:1.5;color:var(--muted);margin:10px 4px 0}
+
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.section,.section::after,.icon video{animation:none!important;transition:none!important}}
+@media(max-width:340px){body{padding:18px 12px}.section{padding:12px 40px 12px 12px;gap:12px}.icon{flex-basis:76px;width:76px;height:76px;border-radius:18px}.title{font-size:15px}}
 </style>
 </head>
 <body><main>
 <section id="menuView" aria-label="Выбор раздела">
-<header><p class="eyebrow">Что интересного</p><h1>Что посмотрим сегодня?</h1><p>Выберите раздел. Ответ появится на следующем экране.</p></header>
+<header><p class="eyebrow">Что интересного</p><h1>Что посмотрим сегодня?</h1><p>Выберите раздел. Ответ откроется на отдельном экране.</p></header>
 <div class="sections" aria-label="Разделы">
 <button class="section weather" data-section="weather"><span class="icon" aria-hidden="true"><img src="assets/weather.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/weather.mp4" poster="assets/weather.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Погода сегодня</span><span class="detail">Балабаново · прогноз на день</span></span></button>
 <button class="section politics" data-section="politics"><span class="icon" aria-hidden="true"><img src="assets/politics.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/politics.mp4" poster="assets/politics.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Главные новости политики</span><span class="detail">Россия и международные события</span></span></button>
 <button class="section ai" data-section="ai"><span class="icon" aria-hidden="true"><img src="assets/ai.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/ai.mp4" poster="assets/ai.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Новости искусственного интеллекта</span><span class="detail">Модели, сервисы и автоматизация</span></span></button>
 <button class="section other" data-section="other"><span class="icon" aria-hidden="true"><img src="assets/other.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/other.mp4" poster="assets/other.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Интересное</span><span class="detail">Наука, космос и технологии</span></span></button>
+<button class="section strikes" data-section="strikes"><span class="icon" aria-hidden="true"><img src="assets/strikes.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/strikes.mp4" poster="assets/strikes.webp" tabindex="-1"></video></span><span class="copy"><span class="title">О чем не говорят в новостях</span><span class="detail">Сводка ударов со стороны Украины на Россию</span></span></button>
 </div>
 </section>
 </main>

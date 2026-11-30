@@ -3,28 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>Ответ — Что интересного</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* Собственная палитра страницы: не зависит от цветов темы Telegram */
+/* Светлая палитра страницы: собственные цвета, не зависят от темы Telegram */
 :root{
-  --bg:#0c1424;--surface:#141f35;--surface-2:#1b2a46;--line:#26364f;
-  --text:#e7edf8;--muted:#93a4c3;--accent:#3b82f6;
-  --error-bg:#3b1d26;--error-text:#fca5a5;
-  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);color-scheme:dark;
+  --bg:#f4f6fb;--surface:#ffffff;--surface-2:#eef2fa;--line:#e2e8f3;
+  --text:#18223a;--muted:#55627c;--accent:#2563eb;
+  --error-bg:#fdecee;--error-text:#9f1239;
+  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);color-scheme:light;
 }
-body[data-section="weather"]{--accent:#3b82f6}
-body[data-section="politics"]{--accent:#f59e0b}
-body[data-section="ai"]{--accent:#a78bfa}
-body[data-section="other"]{--accent:#2dd4bf}
+h1,.item-title{font-family:"Unbounded","Manrope",system-ui,sans-serif}
+body[data-section="weather"]{--accent:#2563eb}
+body[data-section="politics"]{--accent:#d97706}
+body[data-section="ai"]{--accent:#7c3aed}
+body[data-section="other"]{--accent:#0f766e}
+body[data-section="strikes"]{--accent:#b91c1c}
 *{box-sizing:border-box}
 body{margin:0;min-height:100svh;padding:22px 16px max(30px,env(safe-area-inset-bottom));background:var(--bg)}
 [hidden]{display:none!important}
 main{max-width:620px;margin:auto}
 
 /* Шапка */
-.head{background:linear-gradient(135deg,var(--surface-2),var(--surface));border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;margin-bottom:14px;position:relative;overflow:hidden}
+.head{background:linear-gradient(135deg,#ffffff 0%,#eef4ff 100%);border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;margin-bottom:14px;position:relative;overflow:hidden;box-shadow:0 6px 18px #18223a0f}
 .head::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent)}
 .chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--accent)}
 .chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
@@ -90,7 +94,8 @@ const TITLES = {
   weather: 'Погода сегодня — Балабаново',
   politics: 'Главные новости политики',
   ai: 'Новости искусственного интеллекта',
-  other: 'Интересное'
+  other: 'Интересное',
+  strikes: 'О чем не говорят в новостях'
 };
 if (app) { app.ready(); app.expand(); }
 
@@ -147,7 +152,7 @@ function sourcePill(url) {
   return a;
 }
 
-const LABEL_RE = /^(Суть|Почему важно|Дата события|Дата публикации|Источник|Второй источник|Факт|Заявление|Прогноз|Интерпретация|Проверка ссылок)\s*:\s*(.*)$/i;
+const LABEL_RE = /^(Суть|Почему важно|Дата события|Дата публикации|Источник|Второй источник|Факт|Заявление|Прогноз|Интерпретация|Проверка ссылок|Место|Что произошло|Погибшие|Раненые|Дата и время)\s*:\s*(.*)$/i;
 const ITEM_RE = /^(\d+)\.\s+(.+)$/;
 const TAG_RE = /^(Факт|Заявление|Прогноз|Интерпретация)$/i;
 
