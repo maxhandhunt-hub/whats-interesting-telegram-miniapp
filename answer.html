@@ -3,45 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>Ответ — Что интересного</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#142139;background:#f3f5fa;color-scheme:light;--surface:#fff;--muted:#617088;--accent:#1d4ed8;--line:#e3e8f2}
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;padding:22px 16px max(28px,env(safe-area-inset-bottom));background:inherit}
-[hidden]{display:none!important}
-main{max-width:600px;margin:auto}
-.head{margin:0 2px 18px}
-.eyebrow{font-size:14px;color:var(--muted);margin:0 0 6px}
-h1{font-size:clamp(22px,6vw,28px);line-height:1.2;letter-spacing:-.5px;margin:0}
-#status{font-size:15px;line-height:1.45;color:var(--muted);min-height:24px;margin:0 2px 14px}
-.answer{display:flex;flex-direction:column;gap:14px}
-.intro,.para{font-size:16px;line-height:1.6;margin:0;background:var(--surface);border-radius:18px;padding:16px 18px;box-shadow:0 4px 12px #10244312;word-break:break-word}
-.item{background:var(--surface);border-radius:20px;padding:18px 18px 16px;box-shadow:0 5px 14px #10244315}
-.item-title{font-size:18px;line-height:1.35;margin:0 0 12px;font-weight:700}
-.field{display:grid;grid-template-columns:1fr;gap:2px;margin:0 0 10px;font-size:15px;line-height:1.5;word-break:break-word}
-.field:last-child{margin-bottom:0}
-.label{font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.3px}
-a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
-.error{background:#fdecec;color:#7f1d1d;border-radius:18px;padding:16px 18px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.back{width:100%;margin-top:20px;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:var(--accent);cursor:pointer;box-shadow:0 5px 12px #10244330}
-.back:active{transform:scale(.985)}
-.back:focus-visible{outline:3px solid #142139;outline-offset:4px}
-@media(prefers-color-scheme:dark){
-  :root{background:#111b2d;color:#f0f5ff;--surface:#1e2c42;--muted:#b6c3d8;--accent:#7aa2ff;--line:#2b3c57}
-  .error{background:#4a1d1d;color:#fecaca}
-  .back{background:#3b6fd6}
+/* Собственная палитра страницы: не зависит от цветов темы Telegram */
+:root{
+  --bg:#0c1424;--surface:#141f35;--surface-2:#1b2a46;--line:#26364f;
+  --text:#e7edf8;--muted:#93a4c3;--accent:#3b82f6;
+  --error-bg:#3b1d26;--error-text:#fca5a5;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);color-scheme:dark;
 }
+body[data-section="weather"]{--accent:#3b82f6}
+body[data-section="politics"]{--accent:#f59e0b}
+body[data-section="ai"]{--accent:#a78bfa}
+body[data-section="other"]{--accent:#2dd4bf}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;padding:22px 16px max(30px,env(safe-area-inset-bottom));background:var(--bg)}
+[hidden]{display:none!important}
+main{max-width:620px;margin:auto}
+
+/* Шапка */
+.head{background:linear-gradient(135deg,var(--surface-2),var(--surface));border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;margin-bottom:14px;position:relative;overflow:hidden}
+.head::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--accent)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+h1{font-size:clamp(21px,6vw,27px);line-height:1.2;letter-spacing:-.4px;margin:10px 0 6px;font-weight:750}
+.date{font-size:13px;color:var(--muted);margin:0}
+
+/* Статус и индикатор загрузки */
+#status{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted);min-height:22px;margin:4px 4px 14px}
+#status:empty{display:none}
+.dots{display:inline-flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 1.1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes pulse{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* Блоки ответа */
+.answer{display:flex;flex-direction:column;gap:12px}
+.lead{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.lead-title,.section-title{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+.lead p,.para{font-size:16px;line-height:1.6;margin:0 0 8px;word-break:break-word}
+.lead p:last-child,.para:last-child{margin-bottom:0}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px 14px;position:relative;overflow:hidden}
+.item::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.item-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px}
+.num{flex:0 0 28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-size:14px;font-weight:800;display:grid;place-items:center}
+.item-title{font-size:17px;line-height:1.35;margin:0;font-weight:700;word-break:break-word}
+.field{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.55;word-break:break-word}
+.field:first-of-type{border-top:0;padding-top:0}
+.label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;margin-right:6px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.sources{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text);text-decoration:none;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;max-width:100%}
+.pill:active{transform:scale(.98)}
+.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.error{background:var(--error-bg);color:var(--error-text);border:1px solid #5b2a37;border-radius:18px;padding:16px 18px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+a.inline{color:var(--accent)}
+
+/* Возврат к выбору раздела: спокойная кнопка, без яркой заливки */
+.back{display:block;margin:24px auto 0;padding:9px 18px;border:1px solid var(--line);border-radius:999px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.back:hover{color:var(--text);border-color:var(--muted)}
+.back:active{transform:scale(.98)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 </head>
-<body>
+<body data-section="">
 <main>
   <header class="head">
-    <p class="eyebrow">Что интересного</p>
+    <span class="chip" id="chip">Что интересного</span>
     <h1 id="title">Ответ</h1>
+    <p class="date" id="date"></p>
   </header>
-  <p id="status" role="status" aria-live="polite">Загружаю ответ…</p>
+  <div id="status" role="status" aria-live="polite"></div>
   <article id="answer" class="answer" hidden></article>
   <button id="back" class="back" type="button">Вернуться к выбору раздела</button>
 </main>
@@ -63,11 +97,20 @@ if (app) { app.ready(); app.expand(); }
 const statusEl = document.getElementById('status');
 const answerEl = document.getElementById('answer');
 const titleEl = document.getElementById('title');
+const dateEl = document.getElementById('date');
 const backBtn = document.getElementById('back');
 
-function setStatus(text) { statusEl.textContent = text; }
+function setStatus(text, loading) {
+  statusEl.textContent = '';
+  if (loading) {
+    const dots = document.createElement('span');
+    dots.className = 'dots';
+    dots.innerHTML = '<i></i><i></i><i></i>';
+    statusEl.appendChild(dots);
+  }
+  if (text) statusEl.appendChild(document.createTextNode(text));
+}
 
-// Ссылки делаем кликабельными, но только https; весь текст вставляем через textContent (без HTML)
 function el(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -75,6 +118,7 @@ function el(tag, cls, text) {
   return node;
 }
 
+// Текст вставляем только через textContent. Ссылки - только https.
 function appendWithLinks(parent, text) {
   const re = /https:\/\/[^\s)\]>"']+/g;
   let last = 0;
@@ -82,11 +126,7 @@ function appendWithLinks(parent, text) {
   while ((m = re.exec(text)) !== null) {
     const url = m[0].replace(/[.,;:]+$/, '');
     if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
-    const a = el('a', '', url);
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    parent.appendChild(a);
+    parent.appendChild(sourcePill(url));
     last = m.index + url.length;
     re.lastIndex = last;
   }
@@ -94,45 +134,83 @@ function appendWithLinks(parent, text) {
   return parent;
 }
 
+// Ссылка-таблетка: показываем домен источника, полный адрес в подсказке
+function sourcePill(url) {
+  let host = url;
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { /* оставляем адрес как есть */ }
+  const a = el('a', 'pill');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.title = url;
+  a.appendChild(el('span', '', host));
+  return a;
+}
+
 const LABEL_RE = /^(Суть|Почему важно|Дата события|Дата публикации|Источник|Второй источник|Факт|Заявление|Прогноз|Интерпретация|Проверка ссылок)\s*:\s*(.*)$/i;
 const ITEM_RE = /^(\d+)\.\s+(.+)$/;
+const TAG_RE = /^(Факт|Заявление|Прогноз|Интерпретация)$/i;
 
-// Превращаем текст ответа в структуру: номера новостей становятся карточками, подписи полей - отдельными строками
+// Ответ -> структура: вступление, карточки новостей с номером, подписи полей, ссылки-таблетки
 function renderStructured(text) {
   answerEl.textContent = '';
+  answerEl.className = 'answer';
   answerEl.hidden = false;
+
+  const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean);
+  const leadLines = [];
+  let i = 0;
+  while (i < lines.length && !ITEM_RE.test(lines[i])) { leadLines.push(lines[i]); i++; }
+
+  if (leadLines.length) {
+    const lead = el('section', 'lead');
+    lead.appendChild(el('h2', 'lead-title', 'Главное'));
+    for (const line of leadLines) lead.appendChild(appendWithLinks(el('p', ''), line));
+    answerEl.appendChild(lead);
+  }
+
   let item = null;
-  for (const raw of String(text).split('\n')) {
-    const line = raw.trim();
-    if (!line) continue;
-    const head = line.match(ITEM_RE);
-    if (head) {
+  let head = null;
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    const h = line.match(ITEM_RE);
+    if (h) {
       item = el('section', 'item');
-      item.appendChild(el('h2', 'item-title', head[2]));
+      head = el('div', 'item-head');
+      head.appendChild(el('span', 'num', h[1]));
+      head.appendChild(el('h2', 'item-title', h[2]));
+      item.appendChild(head);
       answerEl.appendChild(item);
       continue;
     }
     const label = line.match(LABEL_RE);
     if (label && item) {
       const field = el('div', 'field');
-      field.appendChild(el('span', 'label', label[1]));
-      const value = el('span', '');
-      appendWithLinks(value, label[2]);
-      field.appendChild(value);
+      if (/^Источник|^Второй источник/i.test(label[1])) {
+        field.appendChild(el('span', 'label', label[1]));
+        const sources = el('div', 'sources');
+        for (const url of (label[2].match(/https:\/\/[^\s)\]>"']+/g) || [])) sources.appendChild(sourcePill(url.replace(/[.,;:]+$/, '')));
+        field.appendChild(sources);
+      } else {
+        field.appendChild(el('span', 'label', label[1]));
+        const value = el('span', '');
+        if (TAG_RE.test(label[1])) value.appendChild(el('span', 'tag', label[1]));
+        appendWithLinks(value, label[2]);
+        field.appendChild(value);
+      }
       item.appendChild(field);
       continue;
     }
-    const p = el('p', item ? 'para' : 'intro');
-    appendWithLinks(p, line);
-    (item || answerEl).appendChild(p);
+    // Прочие строки внутри новости (например, пометки) выводим абзацем
+    (item || answerEl).appendChild(appendWithLinks(el('p', 'para'), line));
   }
 }
 
 function renderError(text) {
   answerEl.textContent = '';
+  answerEl.className = 'answer';
   answerEl.hidden = false;
   answerEl.appendChild(el('div', 'error', text));
-  answerEl.classList.add('answer');
 }
 
 async function fetchAnswer(id) {
@@ -158,12 +236,21 @@ function readRequest() {
   return null;
 }
 
+// Дата по московскому времени
+dateEl.textContent = new Date().toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric' });
+
 const request = readRequest();
-titleEl.textContent = request && TITLES[request.section] ? TITLES[request.section] : 'Ответ';
+if (request && TITLES[request.section]) {
+  document.body.dataset.section = request.section;
+  titleEl.textContent = TITLES[request.section];
+} else {
+  titleEl.textContent = 'Ответ';
+}
 
 if (!request) {
-  setStatus('Запрос не найден. Вернитесь к выбору раздела.');
+  setStatus('Запрос не найден. Вернитесь к выбору раздела.', false);
 } else {
+  setStatus('Готовлю ответ', true);
   let tries = 0;
   const timer = setInterval(async () => {
     tries++;
@@ -172,21 +259,21 @@ if (!request) {
       if (row && row.status === 'done') {
         clearInterval(timer);
         localStorage.removeItem(PENDING_KEY);
-        setStatus('');
+        setStatus('', false);
         renderStructured(row.body || 'Ответ пустой.');
       } else if (row && row.status === 'error') {
         clearInterval(timer);
         localStorage.removeItem(PENDING_KEY);
-        setStatus('');
+        setStatus('', false);
         renderError(row.body || 'Ошибка при подготовке ответа.');
       } else if (tries >= 200) {
         clearInterval(timer);
-        setStatus('Ответ не пришёл. Вернитесь к выбору раздела и попробуйте ещё раз.');
+        setStatus('Ответ не пришёл. Вернитесь к выбору раздела и попробуйте ещё раз.', false);
       } else {
-        setStatus('Готовлю ответ…');
+        setStatus('Готовлю ответ', true);
       }
     } catch (e) {
-      setStatus('Нет связи. Ответ появится, когда связь вернётся.');
+      setStatus('Нет связи. Ответ появится, когда связь вернётся.', false);
     }
   }, POLL_MS);
 }
