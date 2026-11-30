@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Ответ — Что интересного</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#142139;background:#f3f5fa;color-scheme:light;--surface:#fff;--muted:#617088;--accent:#1d4ed8;--line:#e3e8f2}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;padding:22px 16px max(28px,env(safe-area-inset-bottom));background:inherit}
+[hidden]{display:none!important}
+main{max-width:600px;margin:auto}
+.head{margin:0 2px 18px}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 6px}
+h1{font-size:clamp(22px,6vw,28px);line-height:1.2;letter-spacing:-.5px;margin:0}
+#status{font-size:15px;line-height:1.45;color:var(--muted);min-height:24px;margin:0 2px 14px}
+.answer{display:flex;flex-direction:column;gap:14px}
+.intro,.para{font-size:16px;line-height:1.6;margin:0;background:var(--surface);border-radius:18px;padding:16px 18px;box-shadow:0 4px 12px #10244312;word-break:break-word}
+.item{background:var(--surface);border-radius:20px;padding:18px 18px 16px;box-shadow:0 5px 14px #10244315}
+.item-title{font-size:18px;line-height:1.35;margin:0 0 12px;font-weight:700}
+.field{display:grid;grid-template-columns:1fr;gap:2px;margin:0 0 10px;font-size:15px;line-height:1.5;word-break:break-word}
+.field:last-child{margin-bottom:0}
+.label{font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.3px}
+a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.error{background:#fdecec;color:#7f1d1d;border-radius:18px;padding:16px 18px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.back{width:100%;margin-top:20px;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:var(--accent);cursor:pointer;box-shadow:0 5px 12px #10244330}
+.back:active{transform:scale(.985)}
+.back:focus-visible{outline:3px solid #142139;outline-offset:4px}
+@media(prefers-color-scheme:dark){
+  :root{background:#111b2d;color:#f0f5ff;--surface:#1e2c42;--muted:#b6c3d8;--accent:#7aa2ff;--line:#2b3c57}
+  .error{background:#4a1d1d;color:#fecaca}
+  .back{background:#3b6fd6}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <p class="eyebrow">Что интересного</p>
+    <h1 id="title">Ответ</h1>
+  </header>
+  <p id="status" role="status" aria-live="polite">Загружаю ответ…</p>
+  <article id="answer" class="answer" hidden></article>
+  <button id="back" class="back" type="button">Вернуться к выбору раздела</button>
+</main>
+<script>
+const app = window.Telegram && window.Telegram.WebApp;
+const SB_URL = 'https://afjsqbqgvncspuvbvxfp.supabase.co';
+const SB_PUBLISHABLE_KEY = 'sb_publishable_8x0LiMIGoKV2IntpnRYq7w_i0M2l04k';
+const PENDING_KEY = 'tcnbPendingAnswer';
+const MAX_AGE_MS = 30 * 60 * 1000;
+const POLL_MS = 3000;
+const TITLES = {
+  weather: 'Погода сегодня — Балабаново',
+  politics: 'Главные новости политики',
+  ai: 'Новости искусственного интеллекта',
+  other: 'Интересное'
+};
+if (app) { app.ready(); app.expand(); }
+
+const statusEl = document.getElementById('status');
+const answerEl = document.getElementById('answer');
+const titleEl = document.getElementById('title');
+const backBtn = document.getElementById('back');
+
+function setStatus(text) { statusEl.textContent = text; }
+
+// Ссылки делаем кликабельными, но только https; весь текст вставляем через textContent (без HTML)
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function appendWithLinks(parent, text) {
+  const re = /https:\/\/[^\s)\]>"']+/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const url = m[0].replace(/[.,;:]+$/, '');
+    if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const a = el('a', '', url);
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    parent.appendChild(a);
+    last = m.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  return parent;
+}
+
+const LABEL_RE = /^(Суть|Почему важно|Дата события|Дата публикации|Источник|Второй источник|Факт|Заявление|Прогноз|Интерпретация|Проверка ссылок)\s*:\s*(.*)$/i;
+const ITEM_RE = /^(\d+)\.\s+(.+)$/;
+
+// Превращаем текст ответа в структуру: номера новостей становятся карточками, подписи полей - отдельными строками
+function renderStructured(text) {
+  answerEl.textContent = '';
+  answerEl.hidden = false;
+  let item = null;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const head = line.match(ITEM_RE);
+    if (head) {
+      item = el('section', 'item');
+      item.appendChild(el('h2', 'item-title', head[2]));
+      answerEl.appendChild(item);
+      continue;
+    }
+    const label = line.match(LABEL_RE);
+    if (label && item) {
+      const field = el('div', 'field');
+      field.appendChild(el('span', 'label', label[1]));
+      const value = el('span', '');
+      appendWithLinks(value, label[2]);
+      field.appendChild(value);
+      item.appendChild(field);
+      continue;
+    }
+    const p = el('p', item ? 'para' : 'intro');
+    appendWithLinks(p, line);
+    (item || answerEl).appendChild(p);
+  }
+}
+
+function renderError(text) {
+  answerEl.textContent = '';
+  answerEl.hidden = false;
+  answerEl.appendChild(el('div', 'error', text));
+  answerEl.classList.add('answer');
+}
+
+async function fetchAnswer(id) {
+  const res = await fetch(SB_URL + '/rest/v1/rpc/get_answer', {
+    method: 'POST',
+    headers: { 'apikey': SB_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_id: id })
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const rows = await res.json();
+  return rows[0] || null;
+}
+
+function readRequest() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  const section = params.get('s');
+  if (id && section) return { id, section, at: Date.now() };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+    if (saved && Date.now() - saved.at < MAX_AGE_MS) return saved;
+  } catch (e) { /* нет сохранённого запроса */ }
+  return null;
+}
+
+const request = readRequest();
+titleEl.textContent = request && TITLES[request.section] ? TITLES[request.section] : 'Ответ';
+
+if (!request) {
+  setStatus('Запрос не найден. Вернитесь к выбору раздела.');
+} else {
+  let tries = 0;
+  const timer = setInterval(async () => {
+    tries++;
+    try {
+      const row = await fetchAnswer(request.id);
+      if (row && row.status === 'done') {
+        clearInterval(timer);
+        localStorage.removeItem(PENDING_KEY);
+        setStatus('');
+        renderStructured(row.body || 'Ответ пустой.');
+      } else if (row && row.status === 'error') {
+        clearInterval(timer);
+        localStorage.removeItem(PENDING_KEY);
+        setStatus('');
+        renderError(row.body || 'Ошибка при подготовке ответа.');
+      } else if (tries >= 200) {
+        clearInterval(timer);
+        setStatus('Ответ не пришёл. Вернитесь к выбору раздела и попробуйте ещё раз.');
+      } else {
+        setStatus('Готовлю ответ…');
+      }
+    } catch (e) {
+      setStatus('Нет связи. Ответ появится, когда связь вернётся.');
+    }
+  }, POLL_MS);
+}
+
+backBtn.addEventListener('click', () => {
+  localStorage.removeItem(PENDING_KEY);
+  location.href = 'index.html';
+});
+</script>
+</body>
+</html>

@@ -36,12 +36,6 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 <button class="section other" data-section="other"><span class="icon" aria-hidden="true"><img src="assets/other.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/other.mp4" poster="assets/other.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Интересное</span><span class="detail">Наука, космос и технологии</span></span></button>
 </div>
 </section>
-<section id="answerView" aria-label="Ответ" hidden>
-<header class="answer-head"><p class="eyebrow" id="answerEyebrow">Что интересного</p><h1 id="answerTitle"></h1></header>
-<p id="status" role="status" aria-live="polite"></p>
-<article id="answer" class="answer-card" hidden></article>
-<button id="backBtn" class="back" type="button">Вернуться к выбору раздела</button>
-</section>
 </main>
 <script>
 // Posters remain visible if autoplay is blocked or reduced motion is enabled.
@@ -71,22 +65,10 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 <script>
 const app=window.Telegram&&window.Telegram.WebApp;
 const buttons=Array.from(document.querySelectorAll('[data-section]'));
-const menuView=document.getElementById('menuView');
-const answerView=document.getElementById('answerView');
-const answerTitle=document.getElementById('answerTitle');
-const answerBox=document.getElementById('answer');
-const status=document.getElementById('status');
-const backBtn=document.getElementById('backBtn');
 const SB_URL='https://afjsqbqgvncspuvbvxfp.supabase.co';
 const SB_PUBLISHABLE_KEY='sb_publishable_8x0LiMIGoKV2IntpnRYq7w_i0M2l04k';
 const PENDING_KEY='tcnbPendingAnswer';
-const MAX_AGE_MS=30*60*1000;
-const POLL_MS=3000;
-const TITLES={weather:'Погода сегодня — Балабаново',politics:'Главные новости политики',ai:'Новости искусственного интеллекта',other:'Интересное'};
 if(app){app.ready();app.expand();}
-
-function setStatus(text){status.textContent=text;}
-function showAnswer(text){answerBox.hidden=false;answerBox.textContent=text;setStatus('');}
 
 // Номер запроса создаёт страница: по нему бот найдёт запрос и запишет ответ
 function newRequestId(){
@@ -96,77 +78,27 @@ function newRequestId(){
   return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
 
-function sbHeaders(extra){return Object.assign({'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json'},extra||{});}
-
 async function createRequest(id,section,initData){
-  const res=await fetch(SB_URL+'/rest/v1/answers',{method:'POST',headers:sbHeaders({'Prefer':'return=minimal'}),
+  const res=await fetch(SB_URL+'/rest/v1/answers',{method:'POST',
+    headers:{'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
     body:JSON.stringify({id,section,status:'pending',init_data:initData})});
   if(!res.ok)throw new Error('HTTP '+res.status);
 }
-
-async function fetchAnswer(id){
-  const res=await fetch(SB_URL+'/rest/v1/rpc/get_answer',{method:'POST',headers:sbHeaders(),body:JSON.stringify({p_id:id})});
-  if(!res.ok)throw new Error('HTTP '+res.status);
-  const rows=await res.json();
-  return rows[0]||null;
-}
-
-let pollTimer=null;
-function stopPolling(){clearInterval(pollTimer);pollTimer=null;}
-function watchAnswer(id){
-  stopPolling();
-  let tries=0;
-  pollTimer=setInterval(async()=>{
-    tries++;
-    try{
-      const row=await fetchAnswer(id);
-      if(row&&row.status==='done'){stopPolling();showAnswer(row.body||'Ответ пустой.');localStorage.removeItem(PENDING_KEY);}
-      else if(row&&row.status==='error'){stopPolling();showAnswer(row.body||'Ошибка при подготовке ответа.');localStorage.removeItem(PENDING_KEY);}
-      else if(tries>=200){stopPolling();setStatus('Ответ не пришёл. Вернитесь к выбору и попробуйте ещё раз.');}
-      else setStatus('Готовлю ответ…');
-    }catch(e){setStatus('Нет связи. Ответ появится, когда связь вернётся.');}
-  },POLL_MS);
-}
-
-function showMenu(){
-  stopPolling();
-  localStorage.removeItem(PENDING_KEY);
-  answerView.hidden=true;menuView.hidden=false;
-  answerBox.hidden=true;answerBox.textContent='';setStatus('');
-  window.scrollTo(0,0);
-}
-
-function showAnswerView(section){
-  menuView.hidden=true;answerView.hidden=false;
-  answerTitle.textContent=TITLES[section]||'Ответ';
-  answerBox.hidden=true;answerBox.textContent='';
-  window.scrollTo(0,0);
-}
-
-backBtn.addEventListener('click',showMenu);
-
-// Если окно закрыли во время подготовки, при следующем открытии показываем экран ответа и продолжаем ожидание
-try{
-  const saved=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
-  if(saved&&Date.now()-saved.at<MAX_AGE_MS&&TITLES[saved.section]){
-    showAnswerView(saved.section);setStatus('Готовлю ответ…');watchAnswer(saved.id);
-  }
-}catch(e){}
 
 for(const button of buttons){button.addEventListener('click',async()=>{
   const section=button.dataset.section;
   const initData=app&&app.initData;
   if(!initData){alert('Откройте мини-приложение из чата с ботом, чтобы отправить запрос.');return;}
+  buttons.forEach(item=>item.disabled=true);
   const id=newRequestId();
-  showAnswerView(section);
-  setStatus('Отправляю запрос…');
   try{
     await createRequest(id,section,initData);
     localStorage.setItem(PENDING_KEY,JSON.stringify({id,section,at:Date.now()}));
-    setStatus('Готовлю ответ…');
-    watchAnswer(id);
+    // Переходим на отдельную страницу ответа: экран выбора не остаётся
+    location.href='answer.html?id='+encodeURIComponent(id)+'&s='+encodeURIComponent(section);
   }catch(e){
-    setStatus('Не удалось отправить запрос. Проверьте интернет и вернитесь к выбору, чтобы повторить.');
+    buttons.forEach(item=>item.disabled=false);
+    alert('Не удалось отправить запрос. Проверьте интернет и попробуйте ещё раз.');
   }
 });}
 </script>
