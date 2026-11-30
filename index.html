@@ -29,6 +29,7 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 <button class="section other" data-section="other"><span class="icon" aria-hidden="true"><img src="assets/other.webp" width="256" height="256" alt=""><video muted loop playsinline preload="none" data-src="assets/other.mp4" poster="assets/other.webp" tabindex="-1"></video></span><span class="copy"><span class="title">Интересное</span><span class="detail">Наука, космос и технологии</span></span></button>
 </div>
 <p id="status" role="status" aria-live="polite">Нажмите на нужный раздел.</p>
+<div id="answer" hidden style="margin-top:16px;padding:14px;border-radius:14px;background:var(--tg-theme-secondary-bg-color,#f1f3f6);white-space:pre-wrap;font-size:15px;line-height:1.5"></div>
 <p class="note">Первый запрос нового пользователя потребует разрешения владельца бота.</p>
 </main>
 <script>
@@ -60,12 +61,61 @@ header{margin:0 2px 22px}.eyebrow{font-size:14px;color:var(--muted);margin:0 0 8
 const app=window.Telegram&&window.Telegram.WebApp;
 const buttons=Array.from(document.querySelectorAll('[data-section]'));
 const status=document.getElementById('status');
+const answerBox=document.getElementById('answer');
+const BOT='LMYHotNewsBot';
+const SB_URL='https://afjsqbqgvncspuvbvxfp.supabase.co';
+const SB_PUBLISHABLE_KEY='sb_publishable_8x0LiMIGoKV2IntpnRYq7w_i0M2l04k';
+const PENDING_KEY='tcnbPendingAnswer';
+const MAX_AGE_MS=30*60*1000;
 if(app){app.ready();app.expand();}
+
+function setStatus(text){if(status)status.textContent=text;}
+function showAnswer(text){if(answerBox){answerBox.hidden=false;answerBox.textContent=text;}}
+
+// Номер запроса создаёт сама страница: по нему бот запишет ответ, а страница его прочитает
+function newRequestId(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;
+  const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+
+async function fetchAnswer(id){
+  const res=await fetch(SB_URL+'/rest/v1/rpc/get_answer',{method:'POST',headers:{'apikey':SB_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:id})});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const rows=await res.json();
+  return rows[0]||null;
+}
+
+let pollTimer=null;
+function watchAnswer(id){
+  clearInterval(pollTimer);
+  let tries=0;
+  pollTimer=setInterval(async()=>{
+    tries++;
+    try{
+      const row=await fetchAnswer(id);
+      if(row&&row.status==='done'){clearInterval(pollTimer);showAnswer(row.body||'Ответ пустой.');setStatus('Готово.');localStorage.removeItem(PENDING_KEY);}
+      else if(row&&row.status==='error'){clearInterval(pollTimer);showAnswer(row.body||'Ошибка при подготовке ответа.');setStatus('');localStorage.removeItem(PENDING_KEY);}
+      else if(tries>=120){clearInterval(pollTimer);setStatus('Ответ ещё не готов. Откройте мини-приложение позже.');}
+      else setStatus('Готовлю ответ…');
+    }catch(e){setStatus('Не удалось получить ответ. Проверьте интернет.');}
+  },5000);
+}
+
+// При открытии мини-приложения показываем последний запрос, если он ещё не завершён
+try{
+  const saved=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
+  if(saved&&Date.now()-saved.at<MAX_AGE_MS){setStatus('Готовлю ответ…');watchAnswer(saved.id);}
+}catch(e){}
+
 for(const button of buttons){button.addEventListener('click',()=>{
- if(!app||app.platform==='unknown'){status.textContent='Откройте меню кнопкой «Выбрать раздел» в Telegram-боте.';return;}
- buttons.forEach(item=>item.disabled=true);
- try{app.sendData(JSON.stringify({v:1,section:button.dataset.section}));status.textContent='Запрос отправлен. Вернитесь в чат с ботом.';}
- catch(error){buttons.forEach(item=>item.disabled=false);status.textContent='Не удалось отправить запрос. Закройте меню и откройте его заново.';}
+  const section=button.dataset.section;
+  const id=newRequestId();
+  try{localStorage.setItem(PENDING_KEY,JSON.stringify({id,section,at:Date.now()}));}catch(e){}
+  setStatus('Открываю чат с ботом…');
+  const link='https://t.me/'+BOT+'?start='+section+'_'+id;
+  if(app&&typeof app.openTelegramLink==='function'){app.openTelegramLink(link);}else{window.location.href=link;}
 });}
 </script>
 </body></html>
